@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CR8TIFIED video renderer</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0907; --card: #18140f; --card-2: #211b14; --line: #2e261c; --line-2: #3d3325;
+    --text: #f7f1e6; --muted: #b3a690; --dim: #7d725f;
+    --gold: #f2b705; --gold-2: #ffd34d; --gold-ink: #1d1500;
+    --green: #2fd082; --red: #ff6b6b; --orange: #ff9f43; --blue: #6aa7ff;
+    --display: "Bricolage Grotesque", "Inter", sans-serif;
+    --serif: "Instrument Serif", Georgia, serif;
+    --body: "Inter", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; color: var(--text); font-family: var(--body); background: var(--bg); }
+
+  /* Background */
+  .glow { position: absolute; border-radius: 50%; filter: blur(40px); pointer-events: none; }
+  .g1 { width: 1100px; height: 1100px; background: radial-gradient(closest-side, rgba(242,183,5,.30), transparent 70%); }
+  .g2 { width: 900px; height: 900px; background: radial-gradient(closest-side, rgba(47,208,130,.13), transparent 70%); }
+  .grain { position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px); background-size: 6px 6px; }
+  .chip {
+    position: absolute; width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center;
+    font: 800 34px var(--display); color: #fff; border: 14px dashed rgba(255,255,255,.7); opacity: .16;
+  }
+  .chip.c1 { background: #c0392b; } .chip.c2 { background: #111; border-color: var(--gold); color: var(--gold); } .chip.c3 { background: #16a35f; }
+
+  /* Top bar */
+  .top { position: absolute; top: 170px; left: 90px; right: 90px; z-index: 5; }
+  .bars { display: flex; gap: 10px; }
+  .bars div { flex: 1; height: 8px; border-radius: 8px; background: rgba(255,255,255,.14); overflow: hidden; }
+  .bars i { display: block; height: 100%; width: 0; background: var(--gold); border-radius: 8px; }
+  .brand-row { display: flex; justify-content: space-between; align-items: center; margin-top: 30px; }
+  .logo { display: flex; align-items: center; gap: 18px; font: 800 44px/1 var(--display); letter-spacing: .02em; }
+  .logo b { color: var(--gold); }
+  .mark {
+    width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; position: relative;
+    background: linear-gradient(145deg, var(--gold-2), #c98f00); color: var(--gold-ink); font-size: 44px;
+    box-shadow: inset 0 -5px 0 rgba(0,0,0,.18), 0 8px 26px rgba(242,183,5,.35);
+  }
+  .mark::after { content: ""; position: absolute; inset: 9px; border-radius: 14px; border: 2.5px dashed rgba(29,21,0,.35); }
+  .badge18 { width: 76px; height: 76px; border-radius: 50%; border: 5px solid var(--red); color: var(--red); display: grid; place-items: center; font: 800 26px var(--body); }
+
+  /* Scenes */
+  .scene { position: absolute; left: 90px; right: 90px; top: 360px; height: 1120px; display: flex; flex-direction: column; justify-content: center; visibility: hidden; }
+  .scene.center { text-align: center; align-items: center; }
+  [data-in] { opacity: 0; will-change: transform, opacity; }
+  .kicker { font: 800 34px var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); margin-bottom: 34px; }
+  .h { font: 800 112px/1.02 var(--display); letter-spacing: -.03em; }
+  .h.md { font-size: 92px; }
+  .h.sm { font-size: 76px; }
+  em.s { font-family: var(--serif); font-style: italic; font-weight: 400; color: var(--gold); letter-spacing: 0; padding-right: .06em; }
+  mark { background: none; color: var(--gold); position: relative; white-space: nowrap; }
+  mark::after { content: ""; position: absolute; left: -6px; right: -6px; bottom: 4px; height: 22px; background: rgba(242,183,5,.25); z-index: -1; border-radius: 6px; transform-origin: left; transform: scaleX(var(--hl, 1)); }
+  .sub { font-size: 46px; color: var(--muted); margin-top: 40px; line-height: 1.35; font-weight: 500; }
+
+  .card { background: rgba(24,20,15,.92); border: 2px solid var(--line-2); border-radius: 48px; padding: 50px; box-shadow: 0 40px 90px rgba(0,0,0,.5); }
+  .card.gold { border: 4px solid var(--gold); box-shadow: 0 0 0 12px rgba(242,183,5,.07), 0 40px 90px rgba(0,0,0,.5); }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; font: 700 44px var(--body); padding-bottom: 26px; border-bottom: 2px solid var(--line); }
+  .ex { font: 600 28px var(--body); color: var(--muted); background: var(--card-2); border: 2px solid var(--line); padding: 6px 20px; border-radius: 999px; }
+  .row { display: flex; justify-content: space-between; gap: 24px; padding: 28px 0; border-bottom: 2px solid var(--line); font-size: 42px; color: var(--muted); }
+  .row b { color: var(--text); text-align: right; }
+  .row b.warn { color: var(--orange); } .row b.good { color: var(--green); }
+  .row.total { border-bottom: 0; padding-bottom: 0; font-size: 48px; color: var(--text); font-weight: 700; }
+  .row.total b { color: var(--green); font: 800 70px var(--display); }
+
+  .list { display: grid; gap: 34px; margin-top: 50px; }
+  .li { display: flex; gap: 30px; align-items: center; font: 700 54px/1.2 var(--body); text-align: left; background: rgba(24,20,15,.85); border: 2px solid var(--line); border-radius: 34px; padding: 34px 36px; }
+  .li .ic { flex: 0 0 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 800; }
+  .ic.ok { background: rgba(47,208,130,.15); color: var(--green); }
+  .ic.no { background: rgba(255,107,107,.15); color: var(--red); }
+
+  .stat { white-space: nowrap; font: 800 220px/1 var(--display); letter-spacing: -.04em; color: var(--gold); }
+  .stat.green { color: var(--green); }
+  .stat-label { font: 700 58px var(--body); margin-top: 26px; }
+
+  .vs { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 3px solid var(--line-2); font: italic 70px var(--serif); color: var(--gold); margin: -30px auto; position: relative; z-index: 2; }
+  .eyebrow { font: 800 30px var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--gold); }
+  .eyebrow.dim { color: var(--dim); }
+  .card h3 { font: 800 60px/1.1 var(--display); margin: 14px 0 10px; }
+  .card.old h3 { color: var(--muted); }
+  .card .row { font-size: 38px; padding: 22px 0; }
+
+  .step { display: flex; gap: 34px; align-items: flex-start; background: rgba(24,20,15,.9); border: 2px solid var(--line); border-radius: 36px; padding: 34px 38px; margin-top: 26px; }
+  .step .n { font: 800 64px/1 var(--display); color: var(--gold); flex: 0 0 auto; }
+  .step strong { display: block; font: 800 50px/1.15 var(--display); }
+  .step span { display: block; font-size: 36px; color: var(--muted); margin-top: 8px; line-height: 1.3; }
+
+  .deal-top { display: flex; gap: 28px; align-items: center; }
+  .deal-logo { width: 110px; height: 110px; border-radius: 30px; display: grid; place-items: center; font: 800 44px var(--display); background: #2a1d40; color: #c9a6ff; flex: 0 0 auto; }
+  .deal-top strong { display: block; font: 800 52px var(--display); }
+  .deal-top small { font-size: 34px; color: var(--dim); }
+  .pay { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 40px; }
+  .pay div { background: var(--card-2); border-radius: 30px; padding: 28px 30px; text-align: left; }
+  .pay small { display: block; font: 800 26px var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  .pay b { font: 800 56px/1.2 var(--display); }
+  .pay b.g { color: var(--green); }
+  .reqs { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 34px; }
+  .reqs span { font: 600 32px var(--body); padding: 12px 24px; border-radius: 999px; background: var(--card-2); color: var(--muted); }
+
+  .creator { display: flex; gap: 28px; align-items: center; background: var(--card-2); border-radius: 32px; padding: 26px; margin-top: 34px; text-align: left; }
+  .av { width: 110px; height: 110px; border-radius: 50%; background: linear-gradient(135deg, #ff9f43, #c0392b); flex: 0 0 auto; }
+  .creator b { font: 800 48px var(--display); display: block; }
+  .creator small { font-size: 34px; color: var(--dim); }
+  .thumb { height: 380px; border-radius: 32px; margin-top: 30px; background: radial-gradient(circle at 50% 40%, #3a2a07, #0d0a05 75%); display: grid; place-items: center; position: relative; overflow: hidden; }
+  .thumb .play { width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.15); display: grid; place-items: center; font-size: 56px; }
+  .thumb .tags { position: absolute; left: 24px; bottom: 20px; font-size: 28px; color: #d9cdb7; }
+  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 30px; }
+  .actions span { text-align: center; font: 800 38px var(--body); border-radius: 999px; padding: 22px 0; position: relative; }
+  .a-ok { background: rgba(47,208,130,.15); color: var(--green); }
+  .a-rev { background: rgba(255,159,67,.15); color: var(--orange); }
+  .a-no { background: rgba(255,107,107,.15); color: var(--red); }
+  .finger { position: absolute; font-size: 110px; z-index: 4; }
+  .approved { position: absolute; inset: 0; border-radius: 48px; display: grid; place-items: center; background: rgba(11,9,7,.82); }
+  .approved div { text-align: center; }
+  .approved .tick { width: 200px; height: 200px; border-radius: 50%; background: var(--green); color: #032013; display: grid; place-items: center; font-size: 120px; font-weight: 800; margin: 0 auto; }
+  .approved p { font: 800 70px var(--display); margin-top: 30px; }
+
+  .q { font: 800 84px/1.1 var(--display); }
+  .a { font: 800 260px/1 var(--display); color: var(--green); margin-top: 50px; letter-spacing: -.04em; }
+  .a.gold { color: var(--gold); }
+  .ad { font: 600 52px/1.3 var(--body); color: var(--muted); margin-top: 30px; }
+
+  .cta-logo { display: flex; flex-direction: column; align-items: center; gap: 34px; }
+  .cta-logo .mark { width: 200px; height: 200px; border-radius: 56px; font-size: 120px; }
+  .cta-logo .mark::after { inset: 20px; border-radius: 38px; border-width: 4px; }
+  .cta-logo .word { font: 800 110px/1 var(--display); letter-spacing: .02em; }
+  .cta-logo .word b { color: var(--gold); }
+  .btn { display: inline-flex; margin-top: 60px; padding: 40px 80px; border-radius: 999px; font: 800 56px var(--body); background: linear-gradient(180deg, var(--gold-2), var(--gold)); color: var(--gold-ink); box-shadow: 0 20px 60px rgba(242,183,5,.4); }
+  .url { margin-top: 40px; font: 700 50px var(--body); color: var(--text); border: 3px solid var(--line-2); padding: 20px 50px; border-radius: 999px; }
+  .rg { margin-top: 50px; font: 600 32px var(--body); color: var(--dim); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow g1" id="g1"></div>
+  <div class="glow g2" id="g2"></div>
+  <div class="grain"></div>
+  <div class="chip c1" id="ch1">R50</div>
+  <div class="chip c2" id="ch2">8</div>
+  <div class="chip c3" id="ch3">R25</div>
+  <div class="top">
+    <div class="bars" id="bars"></div>
+    <div class="brand-row">
+      <div class="logo"><span class="mark">8</span><span>CR<b>8</b>TIFIED</span></div>
+      <div class="badge18">18+</div>
+    </div>
+  </div>
+  <div id="scenes"></div>
+</div>
+
+<script>
+const VIDEOS = {
+  1: { name: "what-is-cr8tified", scenes: [
+    { type: "title", dur: 3.8, kicker: "Meet CR8TIFIED", lines: ["The UGC platform", "built for", "*casino* brands."] },
+    { type: "title", dur: 4.4, size: "md", lines: ["Casinos post", "a brief.", "Creators make", "the video."], sub: "And ==views== decide the pay." },
+    { type: "receipt", dur: 4.8, kicker: "Here's how it pays", title: "One video on CR8TIFIED", rows: [["Verified views", "48 210"], ["Casino's rate", "R10 / 1 000"]], total: ["Creator earns", "R482.10"] },
+    { type: "list", dur: 5.0, heading: "Built for *both* sides", items: ["Casinos pay only for verified views", "Creators join free (18+)", "Top creators land monthly salaries"] },
+    { type: "cta", dur: 4.2 }
+  ]},
+  2: { name: "paid-on-views-not-followers", scenes: [
+    { type: "title", dur: 3.6, kicker: "Creators, listen up", lines: ["You don't need", "a big following", "to get *paid.*"] },
+    { type: "list", dur: 4.4, mark: "no", heading: "Brands usually want…", items: ["100k+ followers", "A fancy media kit", "To 'pay' you in free stuff"] },
+    { type: "title", dur: 3.6, lines: ["On CR8TIFIED", "you're paid", "on ==views.=="], sub: "That's it." },
+    { type: "stat", dur: 4.2, kicker: "One video with 48 210 views", prefix: "R", value: 482.10, dec: 2, color: "green", label: "in your pocket", sub: "at R10 per 1 000 verified views" },
+    { type: "list", dur: 4.4, heading: "And it's…", items: ["Free to join", "Paid every Monday", "Posted on your own account"] },
+    { type: "cta", dur: 4.2 }
+  ]},
+  3: { name: "casinos-stop-paying-per-post", scenes: [
+    { type: "title", dur: 3.6, kicker: "Casino marketers", lines: ["Still paying", "R6 000 *upfront*", "for one post?"] },
+    { type: "compare", dur: 6.4,
+      old: { title: "Paid per post", rows: [["Big account · 1 post", "R6 000", ""], ["Views delivered", "Unknown", "warn"], ["Compliance", "Hope for the best", "warn"]] },
+      neu: { title: "CR8TIFIED", rows: [["Billed per", "Verified view", "good"], ["Every draft", "You approve", "good"], ["RG checks", "Every video", "good"]] } },
+    { type: "title", dur: 3.8, lines: ["A video", "nobody watches", "costs you"], sub: "==nothing.==" },
+    { type: "cta", dur: 4.2, audience: "casino" }
+  ]},
+  4: { name: "how-it-works", scenes: [
+    { type: "title", dur: 3.2, kicker: "How CR8TIFIED works", lines: ["4 steps.", "Both sides", "*win.*"] },
+    { type: "steps", dur: 7.6, steps: [
+      ["01", "Casino launches a campaign", "Sets a rate per 1 000 views + a cap"],
+      ["02", "Creators send drafts", "Free to join, 18+ only"],
+      ["03", "Casino approves", "Nothing goes live without a yes"],
+      ["04", "Views verified, creators paid", "Checked nightly · paid every Monday"] ] },
+    { type: "review", dur: 5.0, kicker: "Step 03 in action" },
+    { type: "cta", dur: 4.2 }
+  ]},
+  5: { name: "the-maths", scenes: [
+    { type: "title", dur: 3.2, kicker: "Let's do the maths", lines: ["How much does", "one video", "*earn?*"] },
+    { type: "stat", dur: 3.4, kicker: "Your video gets", value: 48210, label: "verified views" },
+    { type: "stat", dur: 3.4, kicker: "The casino's rate", prefix: "R", value: 10, label: "per 1 000 views" },
+    { type: "receipt", dur: 4.4, kicker: "So…", title: "Your payout", rows: [["48 210 views ÷ 1 000", "48.21"], ["× the rate", "R10"]], total: ["You earn", "R482.10"] },
+    { type: "title", dur: 4.0, lines: ["Now do", "==10 videos==", "a month."], sub: "≈ R4 821 · paid every Monday" },
+    { type: "cta", dur: 4.2 }
+  ]},
+  6: { name: "sponsored-deals-salary", scenes: [
+    { type: "title", dur: 3.6, kicker: "New on CR8TIFIED", lines: ["What if", "creating paid", "you a *salary?*"] },
+    { type: "deal", dur: 5.2, kicker: "Sponsored deals" },
+    { type: "stat", dur: 3.8, kicker: "Example deal", prefix: "R", value: 8000, suffix: "/mo", label: "guaranteed base pay", sub: "+ a bonus on every 1 000 views" },
+    { type: "list", dur: 4.6, heading: "How to *land* one", items: ["Post approved videos", "Deliver strong views", "Casinos send you an offer"] },
+    { type: "cta", dur: 4.2 }
+  ]},
+  7: { name: "nothing-posts-without-your-yes", scenes: [
+    { type: "title", dur: 3.6, kicker: "Casino brands", lines: ["Worried what", "creators will", "*post?*"] },
+    { type: "review", dur: 5.0, kicker: "Every draft comes to you" },
+    { type: "list", dur: 5.0, heading: "Every draft is *checked* for", items: ["#ad label", "18+ notice", "Responsible gambling message", "Your brief"] },
+    { type: "title", dur: 3.6, size: "md", lines: ["You only pay", "for videos you"], sub: "==approve.==" },
+    { type: "cta", dur: 4.2, audience: "casino" }
+  ]},
+  8: { name: "responsible-by-design", scenes: [
+    { type: "title", dur: 3.4, kicker: "Compliance built in", lines: ["Casino content,", "done", "*responsibly.*"] },
+    { type: "list", dur: 5.2, heading: "Always", items: ["Licensed SA operators only", "Creators verified 18+", "#ad + 18+ on every video", "Responsible gambling message"] },
+    { type: "list", dur: 4.6, mark: "no", heading: "Never", items: ["\"Guaranteed wins\"", "\"Easy money\"", "Content aimed at under-18s"] },
+    { type: "title", dur: 3.4, size: "md", lines: ["Good for brands.", "Good for creators.", "Good for *players.*"] },
+    { type: "cta", dur: 4.2 }
+  ]},
+  9: { name: "r10000-budget-test", scenes: [
+    { type: "title", dur: 3.4, kicker: "Casino budget test", lines: ["What does", "R10 000", "*buy you?*"] },
+    { type: "compare", dur: 6.0,
+      old: { title: "The old way", rows: [["Per-post deals", "~2 posts", ""], ["Views delivered", "Unknown", "warn"]] },
+      neu: { title: "On CR8TIFIED", rows: [["Creators", "Unlimited", "good"], ["Billed for", "Verified views only", "good"], ["Unused credit", "Refundable", "good"]] } },
+    { type: "stat", dur: 4.2, kicker: "R10 000 covers up to", value: 869000, label: "verified views", sub: "at R10 per 1 000 views, incl. 15% fee" },
+    { type: "cta", dur: 4.2, audience: "casino" }
+  ]},
+  10: { name: "quick-questions", scenes: [
+    { type: "title", dur: 2.6, kicker: "CR8TIFIED", lines: ["Quick", "*questions.*"] },
+    { type: "qa", dur: 3.2, q: "Do I need a big following?", a: "No.", d: "You're paid on views." },
+    { type: "qa", dur: 3.2, q: "Is it free for creators?", a: "Yes.", d: "No joining or payout fees." },
+    { type: "qa", dur: 3.4, q: "When do I get paid?", a: "Monday.", gold: true, d: "Every week, once you're over R100." },
+    { type: "qa", dur: 3.4, q: "Can a casino make me a salary offer?", a: "Yes.", d: "Sponsored deals with base pay." },
+    { type: "cta", dur: 4.2 }
+  ]}
+};
+
+const fmtText = s => s
+  .replace(/\*(.+?)\*/g, '<em class="s">$1</em>')
+  .replace(/==(.+?)==/g, '<mark data-hl>$1</mark>');
+
+function sceneHTML(sc) {
+  let h = "", d = 0.15;
+  const next = (step = 0.22) => (d += step, d - step).toFixed(2);
+  switch (sc.type) {
+    case "title":
+      if (sc.kicker) h += `<p class="kicker" data-in="${next()}" data-a="up">${sc.kicker}</p>`;
+      h += sc.lines.map(l => `<div class="h ${sc.size || ""}" data-in="${next(0.24)}" data-a="pop">${fmtText(l)}</div>`).join("");
+      if (sc.sub) { d += 0.3; h += `<p class="sub h sm" style="color:var(--text);margin-top:30px" data-in="${next()}" data-a="pop">${fmtText(sc.sub)}</p>`; }
+      return { cls: "center", h };
+    case "list":
+      h += `<div class="h sm" data-in="${next()}" data-a="up">${fmtText(sc.heading)}</div><div class="list">`;
+      d += 0.2;
+      h += sc.items.map(it => `<div class="li" data-in="${next(0.5)}" data-a="left"><span class="ic ${sc.mark === "no" ? "no" : "ok"}">${sc.mark === "no" ? "✕" : "✓"}</span>${it}</div>`).join("");
+      return { cls: "center", h: h + "</div>" };
+    case "stat":
+      if (sc.kicker) h += `<p class="kicker" data-in="${next()}" data-a="up">${sc.kicker}</p>`;
+      h += `<div class="stat ${sc.color || ""}" data-in="${next()}" data-a="pop" data-count="${sc.value}" data-dec="${sc.dec || 0}" data-prefix="${sc.prefix || ""}" data-suffix="${sc.suffix || ""}">0</div>`;
+      h += `<div class="stat-label" data-in="${next(0.3)}" data-a="up">${sc.label}</div>`;
+      if (sc.sub) h += `<p class="sub" data-in="${(+next(0.3) + 0.6).toFixed(2)}" data-a="up">${sc.sub}</p>`;
+      return { cls: "center", h };
+    case "receipt":
+      if (sc.kicker) h += `<p class="kicker" data-in="${next()}" data-a="up" style="text-align:center">${sc.kicker}</p>`;
+      h += `<div class="card" data-in="${next()}" data-a="pop"><div class="card-head">${sc.title}<span class="ex">Example</span></div>`;
+      d += 0.3;
+      h += sc.rows.map(r => `<div class="row" data-in="${next(0.55)}" data-a="left"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+      d += 0.2;
+      h += `<div class="row total" data-in="${next()}" data-a="pop"><span>${sc.total[0]}</span><b data-count="${parseFloat(sc.total[1].replace(/[^\d.]/g, ""))}" data-dec="2" data-prefix="R">R0</b></div></div>`;
+      return { cls: "", h };
+    case "compare": {
+      const card = (c, cls, ey) => `<div class="card ${cls}" data-in="${next(0.3)}" data-a="pop"><p class="eyebrow ${cls === "old" ? "dim" : ""}">${ey}</p><h3>${c.title}</h3>` +
+        c.rows.map(r => `<div class="row" data-in="${next(0.35)}" data-a="left"><span>${r[0]}</span><b class="${r[2]}">${r[1]}</b></div>`).join("") + `</div>`;
+      h += card(sc.old, "old", "Before");
+      d += 0.3;
+      h += `<div class="vs" data-in="${next(0.3)}" data-a="pop">vs</div>`;
+      h += card(sc.neu, "gold", "Now");
+      return { cls: "", h };
+    }
+    case "steps":
+      h += sc.steps.map(s => `<div class="step" data-in="${next(1.35)}" data-a="left"><span class="n">${s[0]}</span><div><strong>${s[1]}</strong><span>${s[2]}</span></div></div>`).join("");
+      return { cls: "", h };
+    case "deal":
+      h += `<p class="kicker" data-in="${next()}" data-a="up" style="text-align:center">${sc.kicker}</p>`;
+      h += `<div class="card" data-in="${next()}" data-a="pop"><div class="deal-top"><span class="deal-logo">LV</span><div style="flex:1"><strong>Lucky Veld Casino</strong><small>3-month ambassador deal</small></div><span class="ex">Example</span></div>`;
+      d += 0.3;
+      h += `<div class="pay"><div data-in="${next(0.45)}" data-a="pop"><small>Base salary</small><b>R8 000/mo</b></div><div data-in="${next(0.45)}" data-a="pop"><small>Bonus</small><b class="g">+R8 / 1k</b></div></div>`;
+      h += `<div class="reqs">` + ["4 videos / month", "2 live streams", "Min. 20k views", "TikTok + IG"].map(r => `<span data-in="${next(0.25)}" data-a="pop">${r}</span>`).join("") + `</div></div>`;
+      return { cls: "", h };
+    case "review":
+      h += `<p class="kicker" data-in="${next()}" data-a="up" style="text-align:center">${sc.kicker}</p>`;
+      h += `<div class="card" style="position:relative" data-in="${next()}" data-a="pop"><div class="card-head">Drafts to review<span class="ex">Example</span></div>
+        <div class="creator"><span class="av"></span><div><b>@thabo.spins</b><small>Draft · 0:31</small></div></div>
+        <div class="thumb"><span class="play">▶</span><span class="tags">#ad · 18+ · Play responsibly</span></div>
+        <div class="actions"><span class="a-ok" id="okBtn">Approve</span><span class="a-rev">Revise</span><span class="a-no">Reject</span></div>
+        <div class="approved" data-in="3.1" data-a="pop"><div><div class="tick">✓</div><p>Approved</p></div></div>
+      </div><div class="finger" data-finger>👆</div>`;
+      return { cls: "", h };
+    case "qa":
+      h += `<div class="q" data-in="${next()}" data-a="pop">${sc.q}</div>`;
+      d += 0.5;
+      h += `<div class="a ${sc.gold ? "gold" : ""}" data-in="${next(0.4)}" data-a="stamp">${sc.a}</div>`;
+      h += `<p class="ad" data-in="${next()}" data-a="up">${sc.d}</p>`;
+      return { cls: "center", h };
+    case "cta": {
+      const casino = sc.audience === "casino";
+      h += `<div class="cta-logo"><span class="mark" data-in="${next()}" data-a="stamp">8</span><span class="word" data-in="${next(0.3)}" data-a="pop">CR<b>8</b>TIFIED</span></div>`;
+      h += `<div class="btn" data-in="${next(0.4)}" data-a="pop">${casino ? "Launch a campaign" : "Join the waitlist"}</div>`;
+      h += `<div class="url" data-in="${next(0.3)}" data-a="up">cr8tified.co.za</div>`;
+      h += `<p class="rg" data-in="${next()}" data-a="up">${casino ? "R0 to start · Licensed SA operators only" : "Free for creators · 18+ only"}<br>Play responsibly · NRGP 0800 006 008</p>`;
+      return { cls: "center", h };
+    }
+  }
+}
+
+/* --- Build --- */
+const id = +(location.hash.slice(1) || 1);
+const V = VIDEOS[id];
+let acc = 0;
+const scenes = V.scenes.map(sc => {
+  const { cls, h } = sceneHTML(sc);
+  const el = document.createElement("div");
+  el.className = "scene " + cls;
+  el.innerHTML = h;
+  document.getElementById("scenes").appendChild(el);
+  const s = { sc, el, start: acc, items: [...el.querySelectorAll("[data-in]")], counts: [...el.querySelectorAll("[data-count]")], hls: [...el.querySelectorAll("[data-hl]")] };
+  acc += sc.dur;
+  return s;
+});
+const TOTAL = acc;
+const bars = document.getElementById("bars");
+scenes.forEach(() => bars.insertAdjacentHTML("beforeend", "<div><i></i></div>"));
+const barFills = [...bars.querySelectorAll("i")];
+
+/* --- Animation --- */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const fmtNum = (n, dec) => { const [i, d] = n.toFixed(dec).split("."); return i.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (d ? "." + d : ""); };
+
+function applyAnim(el, a, p) {
+  const e = easeOut(p), b = easeBack(p);
+  let tf = "";
+  if (a === "up") tf = `translateY(${(1 - e) * 50}px)`;
+  else if (a === "left") tf = `translateX(${(1 - e) * -80}px)`;
+  else if (a === "pop") tf = `translateY(${(1 - e) * 40}px) scale(${0.88 + 0.12 * b})`;
+  else if (a === "stamp") tf = `scale(${p < 1 ? 1.8 - 0.8 * b : 1}) rotate(${(1 - e) * -8}deg)`;
+  el.style.opacity = e;
+  el.style.transform = tf;
+}
+
+document.querySelectorAll(".stat[data-count]").forEach(el => {
+  const len = (el.dataset.prefix + fmtNum(+el.dataset.count, +el.dataset.dec) + el.dataset.suffix).length;
+  el.style.fontSize = Math.min(220, Math.floor(900 / (len * 0.6))) + "px";
+});
+
+window.renderAt = function (t) {
+  // background motion
+  document.getElementById("g1").style.transform = `translate(${-100 + Math.sin(t * .35) * 120}px, ${-200 + Math.cos(t * .27) * 160}px)`;
+  document.getElementById("g2").style.transform = `translate(${400 + Math.cos(t * .3) * 140}px, ${1200 + Math.sin(t * .22) * 160}px)`;
+  [["ch1", 820, 1500, .5], ["ch2", -40, 1650, .4], ["ch3", 900, 260, .45]].forEach(([cid, x, y, s], k) => {
+    document.getElementById(cid).style.transform = `translate(${x + Math.sin(t * s + k) * 30}px, ${y + Math.cos(t * s * 1.2 + k) * 40}px) rotate(${t * 18 * (k % 2 ? -1 : 1)}deg)`;
+  });
+
+  scenes.forEach((s, i) => {
+    const lt = t - s.start;
+    const active = lt >= 0 && lt < s.sc.dur;
+    barFills[i].style.width = (clamp(lt / s.sc.dur) * 100) + "%";
+    s.el.style.visibility = active ? "visible" : "hidden";
+    if (!active) return;
+
+    const outT = 0.35, last = i === scenes.length - 1;
+    const op = last ? 1 : clamp((s.sc.dur - lt) / outT);
+    s.el.style.opacity = op;
+    s.el.style.transform = `translateY(${(1 - op) * -60}px)`;
+
+    s.items.forEach(el => applyAnim(el, el.dataset.a, clamp((lt - +el.dataset.in) / 0.5)));
+    s.counts.forEach(el => {
+      const host = el.closest("[data-in]");
+      const t0 = +(host.dataset.in) + 0.1;
+      const p = easeOut(clamp((lt - t0) / 1.3));
+      el.textContent = (el.dataset.prefix || "") + fmtNum(+el.dataset.count * p, +el.dataset.dec) + (el.dataset.suffix || "");
+    });
+    s.hls.forEach(el => {
+      const host = el.closest("[data-in]");
+      el.style.setProperty("--hl", easeOut(clamp((lt - +host.dataset.in - 0.45) / 0.5)));
+    });
+
+    // review scene: finger moves to Approve and taps
+    const finger = s.el.querySelector("[data-finger]");
+    if (finger) {
+      const ok = s.el.querySelector("#okBtn");
+      const sr = s.el.getBoundingClientRect(), r = ok.getBoundingClientRect();
+      const tx = r.left - sr.left + r.width / 2 - 30, ty = r.top - sr.top + r.height / 2 - 10;
+      const p = easeOut(clamp((lt - 1.4) / 0.9));
+      const fx = tx + 260 * (1 - p), fy = ty + 380 * (1 - p);
+      const tap = lt > 2.5 && lt < 2.85 ? 0.85 : 1;
+      finger.style.opacity = clamp((lt - 1.3) / 0.3) * (lt > 3.2 ? clamp(1 - (lt - 3.2) / 0.3) : 1);
+      finger.style.transform = `translate(${fx}px, ${fy}px) scale(${tap})`;
+      ok.style.transform = `scale(${lt > 2.5 && lt < 2.85 ? 0.92 : 1})`;
+      ok.style.boxShadow = lt > 2.5 ? `0 0 0 ${clamp((lt - 2.5) / 0.4) * 24}px rgba(47,208,130,${0.4 * (1 - clamp((lt - 2.5) / 0.6))})` : "none";
+    }
+  });
+};
+window.TOTAL = TOTAL;
+window.VNAME = String(id).padStart(2, "0") + "-" + V.name;
+renderAt(0);
+</script>
+</body>
+</html>
